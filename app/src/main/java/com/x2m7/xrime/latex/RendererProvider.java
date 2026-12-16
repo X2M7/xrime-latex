@@ -25,14 +25,20 @@ import javax.net.ssl.HttpsURLConnection;
 /** Read-only, signed xrime IPC. Never put the formula in a content URI or exception. */
 public final class RendererProvider extends ContentProvider {
     private static final Uri RENDER = Uri.parse("content://com.x2m7.xrime.latex.renderer/v1/render");
-    private static final String TYPE = "image/png";
-    private static final String ENDPOINT = "https://tex.xumin.net/pngb/";
     private final Semaphore slots = new Semaphore(2);
 
     @Override public boolean onCreate() { return true; }
 
     @Override public String getType(Uri uri) {
-        return RENDER.equals(uri) ? TYPE : null;
+        return RENDER.equals(uri) ? RenderFormat.PNG.mime : null;
+    }
+
+    @Override public String[] getStreamTypes(Uri uri, String filter) {
+        if (!RENDER.equals(uri)) return null;
+        if ("image/*".equals(filter) || "*/*".equals(filter)) {
+            return new String[]{RenderFormat.JPEG.mime, RenderFormat.PNG.mime};
+        }
+        return RenderFormat.forMime(filter) != null ? new String[]{filter} : null;
     }
 
     private void checkCaller() {
@@ -57,7 +63,8 @@ public final class RendererProvider extends ContentProvider {
     @Override public AssetFileDescriptor openTypedAssetFile(
             Uri uri, String mime, Bundle opts, CancellationSignal signal) throws FileNotFoundException {
         checkCaller();
-        if (!RENDER.equals(uri) || !TYPE.equals(mime) || opts == null) {
+        RenderFormat format = RenderFormat.forMime(mime);
+        if (!RENDER.equals(uri) || format == null || opts == null) {
             throw new FileNotFoundException("Unsupported render request");
         }
         CancellationSignal cancellation = signal == null ? new CancellationSignal() : signal;
@@ -67,12 +74,13 @@ public final class RendererProvider extends ContentProvider {
         try {
             // Complete the request before returning the pipe. The client's CancellationSignal
             // is connected to the provider only while openTypedAssetFile is in progress.
-            byte[] image = render(opts.getString("formula"), opts.getBoolean("article", false), cancellation);
+            byte[] image = render(opts.getString("formula"), opts.getBoolean("article", false),
+                    format, cancellation);
             cancellation.throwIfCanceled();
-            ParcelFileDescriptor pipe = openPipeHelper(uri, TYPE, null, image,
-                    (writeEnd, ignoredUri, ignoredType, ignoredOptions, png) -> {
+            ParcelFileDescriptor pipe = openPipeHelper(uri, format.mime, null, image,
+                    (writeEnd, ignoredUri, ignoredType, ignoredOptions, bytes) -> {
                         try (OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(writeEnd)) {
-                            out.write(png);
+                            out.write(bytes);
                         } catch (IOException ignored) {
                             // The editor or its preview was closed.
                         }
@@ -90,29 +98,31 @@ public final class RendererProvider extends ContentProvider {
         }
     }
 
-    private static byte[] render(String source, boolean article, CancellationSignal signal) throws IOException {
-        if (!article) return download(RenderRequest.compressed(source), signal);
+    private static byte[] render(String source, boolean article, RenderFormat format,
+                                 CancellationSignal signal) throws IOException {
+        if (!article) return download(RenderRequest.compressed(source), format, signal);
         try {
-            return download(RenderRequest.compressedArticle(source, false), signal);
+            return download(RenderRequest.compressedArticle(source, format, false), format, signal);
         } catch (RenderResponse.ImageTooLarge tooLarge) {
             signal.throwIfCanceled();
-            return download(RenderRequest.compressedArticle(source, true), signal);
+            return download(RenderRequest.compressedArticle(source, format, true), format, signal);
         }
     }
 
-    private static byte[] download(byte[] compressed, CancellationSignal signal) throws IOException {
+    private static byte[] download(byte[] compressed, RenderFormat format,
+                                   CancellationSignal signal) throws IOException {
         signal.throwIfCanceled();
         String path = Base64.encodeToString(compressed,
                 Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
-        HttpsURLConnection connection = (HttpsURLConnection) new URL(ENDPOINT + path).openConnection();
+        HttpsURLConnection connection = (HttpsURLConnection) new URL(format.endpoint + path).openConnection();
         connection.setConnectTimeout(5000);
         connection.setReadTimeout(10000);
         connection.setUseCaches(false);
         connection.setInstanceFollowRedirects(false);
-        connection.setRequestProperty("Accept", TYPE);
+        connection.setRequestProperty("Accept", format.mime);
         signal.setOnCancelListener(connection::disconnect);
         try {
-            return RenderResponse.read(connection, signal::throwIfCanceled);
+            return RenderResponse.read(connection, format, signal::throwIfCanceled);
         } finally {
             signal.setOnCancelListener(null);
             connection.disconnect();

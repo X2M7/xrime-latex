@@ -16,7 +16,11 @@ import org.junit.Test;
 
 public class ArticleTest {
     private static String source(String text, boolean reduced) throws Exception {
-        byte[] data = RenderRequest.compressedArticle(text, reduced);
+        return source(text, RenderFormat.PNG, reduced);
+    }
+
+    private static String source(String text, RenderFormat format, boolean reduced) throws Exception {
+        byte[] data = RenderRequest.compressedArticle(text, format, reduced);
         Inflater inflater = new Inflater(true);
         try (InflaterInputStream stream =
                      new InflaterInputStream(new ByteArrayInputStream(data), inflater)) {
@@ -30,21 +34,54 @@ public class ArticleTest {
         String body = "$x$ 的定义\n\n\\textbf{中文标题}\n\\[x^2=2\\]\n后文 $y$% 尾注";
         String wrapped = source(body.replace("\n", "\r\n"), false);
         assertTrue(wrapped.startsWith("\\scalebox{1.6}{\\begin{minipage}{18cm}\n"));
-        assertTrue(wrapped.endsWith(body + "\n\\end{minipage}}"));
+        assertTrue(wrapped.contains(body + "\n\\par}"));
+        assertTrue(wrapped.endsWith("\\end{minipage}}"));
         assertFalse(wrapped.contains("\\textcolor"));
         assertFalse(wrapped.contains("\\strut"));
         assertFalse(wrapped.contains("\\hfill"));
         assertTrue(source("$x$ 与 $y$", false).contains("$x$ 与 $y$"));
     }
 
+    @Test public void fitsShortTextAndDisplaysWithoutReplayingUserCommands() throws Exception {
+        for (String equation : new String[]{"\\[E=mc^2\\]", "$$E=mc^2$$",
+                "\\begin{equation*}E=mc^2\\end{equation*}",
+                "\\begin{align*}x&=1\\\\y&=2\\end{align*}",
+                "\\begin{gather*}x=1\\\\y=2\\end{gather*}",
+                "\\[\\begin{aligned}x&=1\\\\y&=2\\end{aligned}\\]"}) {
+            String body = "设\n" + equation + "% 尾注";
+            String wrapped = source(body, RenderFormat.JPEG, false);
+            assertTrue(wrapped.contains(body + "\n\\par}"));
+            assertEquals(wrapped.indexOf(body), wrapped.lastIndexOf(body));
+            assertTrue(wrapped.contains("\\unvcopy2"));
+            assertTrue(wrapped.contains("\\hss\\box0\\hss"));
+            assertTrue(wrapped.contains("\\else\\box2\\fi"));
+        }
+        for (String body : new String[]{"正文 $x$ 与 $y$", "\\[x\\tag{1}\\]",
+                "\\[a\\]\\begin{equation}b\\end{equation}"}) {
+            assertFalse(source(body, RenderFormat.JPEG, false).contains("\\xrScan"));
+        }
+    }
+
+    @Test public void jpegUsesLargerScaleAndCanReduceForLongPages() throws Exception {
+        String body = "你好 $x^2$";
+        assertTrue(source(body, RenderFormat.JPEG, false).startsWith("\\scalebox{4}"));
+        assertTrue(source(body, RenderFormat.PNG, false).startsWith("\\scalebox{1.6}"));
+        String longBody = "有 $v=1$。\n\n".repeat(200).trim();
+        String normal = source(longBody, RenderFormat.JPEG, false);
+        String reduced = source(longBody, RenderFormat.JPEG, true);
+        assertTrue(normal.startsWith("\\scalebox{1.6}"));
+        assertTrue(reduced.startsWith("\\scalebox{0.9}"));
+        assertTrue(reduced.contains(longBody));
+    }
+
     @Test public void rejectsMalformedInputAndEnforcesIndependentLimits() throws Exception {
         for (String body : new String[]{null, "\t\r\n", "\ud800", "x\udfff", "x\0", "\u001bx", "x\u007f"}) {
-            assertThrows(IllegalArgumentException.class, () -> RenderRequest.compressedArticle(body, false));
+            assertThrows(IllegalArgumentException.class, () -> RenderRequest.compressedArticle(body, RenderFormat.PNG, false));
             assertThrows(IllegalArgumentException.class, () -> RenderRequest.compressed(body));
         }
         String full = "一".repeat(4096);
         assertTrue(source(full, false).contains(full));
-        assertThrows(IllegalArgumentException.class, () -> RenderRequest.compressedArticle(full + "x", true));
+        assertThrows(IllegalArgumentException.class, () -> RenderRequest.compressedArticle(full + "x", RenderFormat.PNG, true));
         assertThrows(IllegalArgumentException.class, () -> RenderRequest.compressed(full));
     }
 
@@ -64,7 +101,7 @@ public class ArticleTest {
         for (int i = 0; i < 4096; i++) {
             body.append((char) (0x4e00 + random.nextInt(0x4fff)));
         }
-        IOException error = assertThrows(IOException.class, () -> RenderRequest.compressedArticle(body.toString(), false));
+        IOException error = assertThrows(IOException.class, () -> RenderRequest.compressedArticle(body.toString(), RenderFormat.PNG, false));
         assertEquals("Request too large", error.getMessage());
     }
 }
