@@ -19,6 +19,12 @@ public class RenderResponseTest {
     private static final byte[] PNG = Base64.getDecoder().decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
 
+    // 7x7 grayscale JPEG returned by /jpgb/ for a plain TeX rule.
+    private static final byte[] JPEG = Base64.getDecoder().decode(
+            "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQIBAQEBAQIBAQECAgICAgICAgIDAwQDAwMDAwIC"
+            + "AwQDAwQEBAQEAgMFBQQEBQQEBAT/wAALCAAHAAcBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACv/EACIQAAADBwUAAAAA"
+            + "AAAAAAAAAAECAwQFBgcIESEAExQVQf/aAAgBAQAAPwAjdGkIz6SqSlwo2tcTiyl7jdBSNk1iZcL0Aty8ob5EPNf/2Q==");
+
     private static class Reply extends HttpURLConnection {
         byte[] body = PNG;
         int length = -1;
@@ -39,7 +45,49 @@ public class RenderResponseTest {
             return new ByteArrayInputStream(body);
         }
 
-        byte[] read() throws IOException { return RenderResponse.read(this, () -> {}); }
+        byte[] jpeg() throws IOException { return RenderResponse.read(this, RenderFormat.JPEG, () -> {}); }
+        byte[] read() throws IOException { return RenderResponse.read(this, RenderFormat.PNG, () -> {}); }
+    }
+
+    @Test public void keepsJpegBytesAndRejectsMismatchedFormats() throws Exception {
+        assertEquals(RenderFormat.JPEG, RenderFormat.forMime("image/jpeg"));
+        assertEquals(RenderFormat.PNG, RenderFormat.forMime("image/png"));
+        assertEquals("https://tex.xumin.net/jpgb/", RenderFormat.JPEG.endpoint);
+        assertEquals("https://tex.xumin.net/pngb/", RenderFormat.PNG.endpoint);
+        Reply reply = new Reply();
+        assertThrows(IOException.class, reply::jpeg);
+        reply.type = "image/jpeg; charset=binary";
+        assertThrows(IOException.class, reply::jpeg);
+        reply.body = JPEG;
+        assertArrayEquals(JPEG, reply.jpeg());
+        assertThrows(IOException.class, reply::read);
+        reply.type = "image/png";
+        assertThrows(IOException.class, reply::read);
+    }
+
+    @Test public void enforcesJpegLimitsAndChecksMarkersBeforeReadingDimensions() throws Exception {
+        Reply reply = new Reply();
+        reply.type = "image/jpeg";
+        reply.length = 4 * 1024 * 1024 + 1;
+        assertThrows(RenderResponse.ImageTooLarge.class, reply::jpeg);
+        reply.length = -1;
+        reply.body = JPEG.clone();
+        ByteBuffer header = ByteBuffer.wrap(reply.body);
+        header.putShort(94, (short) 4000).putShort(96, (short) 2000);
+        assertArrayEquals(reply.body, reply.jpeg());
+        header.putShort(94, (short) 4001);
+        assertThrows(RenderResponse.ImageTooLarge.class, reply::jpeg);
+        header.putShort(94, (short) -1).putShort(96, (short) -1);
+        assertThrows(RenderResponse.ImageTooLarge.class, reply::jpeg);
+        for (int offset : new int[]{0, 4, 89, 91, 94, 96, 160, JPEG.length - 2}) {
+            reply.body = JPEG.clone();
+            ByteBuffer.wrap(reply.body).putShort(offset, (short) 0);
+            assertThrows(IOException.class, reply::jpeg);
+        }
+        for (int n = 0; n < JPEG.length; n++) {
+            reply.body = Arrays.copyOf(JPEG, n);
+            assertThrows(IOException.class, reply::jpeg);
+        }
     }
 
     @Test public void acceptsPngWithOptionalContentLength() throws Exception {
@@ -103,7 +151,7 @@ public class RenderResponseTest {
 
     @Test public void honorsCancellationWhileReading() {
         Reply reply = new Reply();
-        assertThrows(CancellationException.class, () -> RenderResponse.read(reply, () -> {
+        assertThrows(CancellationException.class, () -> RenderResponse.read(reply, RenderFormat.PNG, () -> {
             if (reply.started) throw new CancellationException();
         }));
     }
