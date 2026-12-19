@@ -1,0 +1,4 @@
+# 合并到 <方案 ID>.custom.yaml 中已有的 patch 下
+patch:
+  "engine/processors/@before 0": "lua_processor@*xrime_latex"
+  "recognizer/patterns/xrime_latex": "^/(l(a(t(e(x)?)?)?)?)?$"

@@ -1,5 +1,7 @@
 # xrime-latex
 
+[桌面版 Rime 安装与构建指南](desktop/README.md)（Windows、Linux、macOS）。桌面版通过 Lua 唤起 Java 编辑器，保留原有 Android 插件。
+
 [xrime v1.0.10](https://github.com/X2M7/xrime/releases/tag/v1.0.10) 的可选 Android 公式插件。**xrime-latex v1.0.1** 支持将中文和 LaTeX 公式排成一张高清 JPG，可在键盘内预览并插入图片。
 
 [下载插件 v1.0.1 通用 APK](https://github.com/X2M7/xrime-latex/releases/download/v1.0.1/xrime-latex-1.0.1.apk) · [下载 xrime v1.0.10 ARM64](https://github.com/X2M7/xrime/releases/download/v1.0.10/xrime-1.0.10-arm64-v8a.apk) · [下载 xrime v1.0.10 x86_64](https://github.com/X2M7/xrime/releases/download/v1.0.10/xrime-1.0.10-x86_64.apk)
