@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=xrime-latex
+GenericName=LaTeX editor for Rime
+GenericName[zh_CN]=Rime 公式编辑器
+Icon=accessories-text-editor
+Exec=/usr/bin/mv -T .xrime-latex-ready .xrime-latex-open
+Terminal=false
+StartupNotify=false
+StartupWMClass=com-x2m7-xrime-latex-Desktop
+Categories=Utility;TextEditor;
+Keywords=Rime;LaTeX;TeX;math;formula;
+Keywords[zh_CN]=Rime;LaTeX;TeX;公式;数学;输入法;
