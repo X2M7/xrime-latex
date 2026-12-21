@@ -1,0 +1,16 @@
+[Unit]
+Description=xrime-latex editor for Fcitx 5 Rime
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=exec
+UMask=0077
+Environment=XMODIFIERS=@im=fcitx
+WorkingDirectory=%h/.local/share/fcitx5/rime
+# Consume the request before Java starts, even if startup fails.
+# The running editor handles subsequent requests itself.
+ExecStartPre=-/usr/bin/mv -T .xrime-latex-open .xrime-latex-ready
+ExecStart=/usr/bin/java -jar %h/.local/share/fcitx5/rime/xrime-latex.jar
+# Restore the signal removed by the editor's shutdown hook.
+ExecStopPost=/usr/bin/touch .xrime-latex-ready

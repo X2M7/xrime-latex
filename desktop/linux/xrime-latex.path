@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch for xrime-latex requests from Fcitx 5 Rime
+PartOf=graphical-session.target
+ConditionFileIsExecutable=/usr/bin/java
+ConditionPathExists=%h/.local/share/fcitx5/rime/xrime-latex.jar
+
+[Path]
+PathExists=%h/.local/share/fcitx5/rime/.xrime-latex-open
+
+[Install]
+WantedBy=graphical-session.target

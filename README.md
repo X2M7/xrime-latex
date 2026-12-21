@@ -1,6 +1,6 @@
 # xrime-latex
 
-[桌面版 Rime 安装与构建指南](desktop/README.md)（Windows、Linux、macOS）。桌面版通过 Lua 唤起 Java 编辑器，保留原有 Android 插件。
+[桌面版 Rime 安装与构建指南](desktop/README.md)（Windows、Linux、macOS）。编辑器随屏幕和窗口大小调整显示。Linux 的 Fcitx 5 用户还可选装按需启动配置，输入 `/latex` 后按空格即可启动或唤起编辑器。
 
 [xrime v1.0.10](https://github.com/X2M7/xrime/releases/tag/v1.0.10) 的可选 Android 公式插件。**xrime-latex v1.0.1** 支持将中文和 LaTeX 公式排成一张高清 JPG，可在键盘内预览并插入图片。
 

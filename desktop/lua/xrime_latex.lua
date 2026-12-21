@@ -1,4 +1,4 @@
--- Only signal the running editor. Never execute a shell or pass input to it.
+-- Only rename the marker for the editor or the optional systemd path unit. Never execute a shell or pass input to it.
 local function wake()
   local dir = rime_api.get_user_data_dir() .. "/"
   return os.rename(dir .. ".xrime-latex-ready", dir .. ".xrime-latex-open")

@@ -13,7 +13,7 @@ classes = Path("build/classes")
 classes.mkdir(parents=True, exist_ok=True)
 sources = [core / (name + ".java") for name in ("RenderRequest", "RenderFormat", "RenderResponse")]
 run(["javac", "--release", "17", "-encoding", "UTF-8", "-d", classes,
-     *sources, "Launcher.java", "Desktop.java"], check=True)
+     *sources, "Launcher.java", "AdaptiveWindow.java", "Desktop.java"], check=True)
 jar = Path("build/xrime-latex.jar")
 run(["jar", "--create", "--file", jar, "--main-class", package + "Desktop",
      "-C", classes, "."], check=True)
@@ -27,5 +27,7 @@ else:
     print("Lua tests skipped (lua missing)")
 with ZipFile("build/xrime-latex-desktop.zip", "w", ZIP_DEFLATED) as bundle:
     bundle.write(jar, jar.name)
-    for file in ("lua/xrime_latex.lua", "schema.example.yaml", "README.md"):
+    for file in ("lua/xrime_latex.lua", "schema.example.yaml", "README.md",
+                 "linux/xrime-latex.path", "linux/xrime-latex.service",
+                 "linux/xrime-latex.desktop.in"):
         bundle.write(file)
